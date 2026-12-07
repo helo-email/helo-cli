@@ -316,3 +316,63 @@ func TestPushIsRefusedWhenTheTemplateChangedInHelo(t *testing.T) {
 		t.Errorf(".version = %q, want it left at 7", got)
 	}
 }
+
+func TestTestDataFollowsHowTheTemplateUsesItsVariables(t *testing.T) {
+	for name, test := range map[string]struct {
+		sources []string
+		want    string
+	}{
+		"top-level variables": {
+			[]string{"Hi {{ first_name }}"},
+			`{"first_name": "[First name]"}`,
+		},
+		"dotted variables, filter arguments and conditions": {
+			[]string{"{{ user.name | default: fallback }}", "{% if vip %}{{ user.plan }}{% endif %}"},
+			`{"fallback": "[Fallback]", "user": {"name": "[Name]", "plan": "[Plan]"}, "vip": "[Vip]"}`,
+		},
+		"a loop's collection, with the fields used on its items": {
+			[]string{"{% for item in order.items %}{{ item.title }}{% endfor %}"},
+			`{"order": {"items": [{"title": "[Title 1]"}, {"title": "[Title 2]"}]}}`,
+		},
+		"a loop over plain values": {
+			[]string{"{% for tag in tags %}{{ tag }}{% endfor %}"},
+			`{"tags": ["[Tag 1]", "[Tag 2]"]}`,
+		},
+		"a collection reached by position": {
+			[]string{"{{ items.first.title }} {{ items[1].price }} {{ items.size }}"},
+			`{"items": [{"price": "[Price 1]", "title": "[Title 1]"}, {"price": "[Price 2]", "title": "[Title 2]"}]}`,
+		},
+		"loops inside loops": {
+			[]string{"{% for order in orders %}{% for line in order.lines %}{{ line.sku }}{% endfor %}{% endfor %}"},
+			`{"orders": [{"lines": [{"sku": "[Sku 1]"}, {"sku": "[Sku 2]"}]}, {"lines": [{"sku": "[Sku 1]"}, {"sku": "[Sku 2]"}]}]}`,
+		},
+		"what the template defines itself, and Helo's own placeholders": {
+			[]string{`{% assign total = items | size %}{{ total }}{% for item in items %}{{ forloop.index }}{% endfor %}<a href="{{{ helo:unsubscribe }}}">x</a>`},
+			`{"items": ["[Item 1]", "[Item 2]"]}`,
+		},
+		"no variables": {
+			[]string{"Hello", ""},
+			`{}`,
+		},
+	} {
+		var got, want any
+		if err := json.Unmarshal([]byte(testData(test.sources...)), &got); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := json.Unmarshal([]byte(test.want), &want); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if gotJSON, wantJSON := mustJSON(t, got), mustJSON(t, want); gotJSON != wantJSON {
+			t.Errorf("%s:\n got %s\nwant %s", name, gotJSON, wantJSON)
+		}
+	}
+}
+
+func mustJSON(t *testing.T, value any) string {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}

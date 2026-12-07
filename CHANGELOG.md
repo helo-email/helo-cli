@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- `helo templates pull` now writes `test-data.json` the way the template uses its variables: `{{ order.total }}`
+  makes `order` an object, and a `{% for item in order.items %}` loop makes `order.items` a list of two items with
+  the fields used on each. They used to be single placeholders, so the preview left fields and loops empty.
+
 ## 0.7.0
 
 - Added `helo login`, which asks for an API key and saves it in the credentials file. When there's no API key,

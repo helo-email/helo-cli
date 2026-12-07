@@ -147,8 +147,8 @@ func TestPullWritesADraft(t *testing.T) {
 	if err := json.Unmarshal([]byte(readDraftFile(t, testDataFile)), &testData); err != nil {
 		t.Fatal(err)
 	}
-	if testData["first_name"] != "first_name" || testData["company"] != "company" || len(testData) != 2 {
-		t.Errorf("test data = %v, want each variable named after itself", testData)
+	if testData["first_name"] != "[First name]" || testData["company"] != "[Company]" || len(testData) != 2 {
+		t.Errorf("test data = %v, want a placeholder for each variable", testData)
 	}
 
 	readme := readDraftFile(t, draftReadmeFile)
@@ -157,6 +157,19 @@ func TestPullWritesADraft(t *testing.T) {
 
 	if gitignore, _ := os.ReadFile(filepath.Join(localDir, ".gitignore")); string(gitignore) != "*\n" {
 		t.Errorf(".helo/.gitignore = %q, want it to ignore everything", gitignore)
+	}
+}
+
+func TestPlaceholders(t *testing.T) {
+	for variable, want := range map[string]string{
+		"first_name":    "[First name]",
+		"orderDate":     "[Order date]",
+		"company":       "[Company]",
+		"support-email": "[Support email]",
+	} {
+		if got := placeholder(variable); got != want {
+			t.Errorf("placeholder(%q) = %q, want %q", variable, got, want)
+		}
 	}
 }
 

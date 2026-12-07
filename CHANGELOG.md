@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- `helo templates pull` now fills `test-data.json` with placeholders like `"[First name]"`, so the preview
+  shows where each variable goes, and the draft's README asks coding agents to keep test data in that style.
+
 ## 0.6.0
 
 - Added `helo templates pull`, `preview` and `push`, for editing a template as local files, yourself or

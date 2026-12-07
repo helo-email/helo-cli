@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -331,11 +332,30 @@ func testData(sources ...string) string {
 	values := map[string]string{}
 	for _, source := range sources {
 		for _, match := range liquidVariable.FindAllStringSubmatch(source, -1) {
-			values[match[1]] = match[1]
+			values[match[1]] = placeholder(match[1])
 		}
 	}
 	data, _ := json.MarshalIndent(values, "", "  ")
 	return string(data) + "\n"
+}
+
+// placeholder turns a variable's name into the text that stands in for it, first_name into "[First name]".
+func placeholder(variable string) string {
+	var words strings.Builder
+	for i, r := range variable {
+		switch {
+		case r == '_' || r == '-':
+			words.WriteRune(' ')
+		case i > 0 && unicode.IsUpper(r):
+			words.WriteRune(' ')
+			words.WriteRune(unicode.ToLower(r))
+		default:
+			words.WriteRune(r)
+		}
+	}
+	text := []rune(strings.TrimSpace(words.String()))
+	text[0] = unicode.ToUpper(text[0])
+	return "[" + string(text) + "]"
 }
 
 // draftReadme tells whoever opens the folder, person or agent, how to work in it.
@@ -348,6 +368,10 @@ These files are a copy of the template %[2]s. Changes here aren't saved to Helo 
 - %[4]s: the body (%[5]s), with Liquid variables like {{ first_name }}
 - %[6]s: the plain-text version. Keep it in step with any wording you change.
 - %[7]s: test values for the variables, used only by the preview
+
+Keep %[7]s in step with the variables: when you add one, add a test value for it. Every value is a
+placeholder in brackets, like "[First name]", "[Order number]" or "[Price]", so it reads as one in
+the preview. A list gets two items, so the preview shows how it repeats.
 
 The hidden files are the helo CLI's: leave them alone.
 

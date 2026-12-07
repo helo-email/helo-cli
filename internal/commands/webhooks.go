@@ -3,7 +3,7 @@ package commands
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/helo-email/helo-sdk-go"
+	"github.com/helo-email/helo-sdk-go/v2"
 )
 
 // NewWebhooksCmd builds the cobra command group for Webhooks.

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/helo-email/helo-sdk-go"
+	"github.com/helo-email/helo-sdk-go/v2"
 
 	"github.com/helo-email/helo-cli/internal/output"
 )
@@ -52,7 +52,7 @@ func Version() string {
 	sdkVersion := "unknown"
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
-			if dep.Path == "github.com/helo-email/helo-sdk-go" {
+			if dep.Path == "github.com/helo-email/helo-sdk-go/v2" {
 				sdkVersion = dep.Version
 				if dep.Replace != nil {
 					sdkVersion = dep.Replace.Version

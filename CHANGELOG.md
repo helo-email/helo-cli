@@ -1,15 +1,9 @@
 # Changelog
 
-## 0.7.2
+## 1.0.0
 
-- `helo templates preview` now notices when the browser couldn't be opened, as happens inside a coding agent's sandbox,
-  and prints the preview page's path to open instead. It used to say nothing, so the agent thought the preview was open.
-
-## 0.7.1
-
-- `helo templates pull` now writes `test-data.json` the way the template uses its variables: `{{ order.total }}`
-  makes `order` an object, and a `{% for item in order.items %}` loop makes `order.items` a list of two items with
-  the fields used on each. They used to be single placeholders, so the preview left fields and loops empty.
+- **Breaking**: Activity list endpoints now take a `cursor` pagination parameter (replaces `after` parameter, which deprecated).
+- Added `eventId` to activity events response (a stable, unique identifier for each event).
 
 ## 0.7.0
 

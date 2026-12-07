@@ -3,7 +3,7 @@ package commands
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/helo-email/helo-sdk-go"
+	"github.com/helo-email/helo-sdk-go/v2"
 )
 
 // NewActivityCmd builds the cobra command group for Activity.
@@ -21,6 +21,7 @@ func NewActivityCmd() *cobra.Command {
 func newActivityListEventsCmd() *cobra.Command {
 	var channelID string
 	var messageID string
+	var cursor string
 	var after int64
 	var startDate string
 	var endDate string
@@ -54,6 +55,7 @@ func newActivityListEventsCmd() *cobra.Command {
 			params := &helo.ActivityListEventsParams{}
 			params.ChannelID = channelID
 			params.MessageID = messageID
+			params.Cursor = cursor
 			params.After = after
 			if startDate != "" {
 				t, err := parseTimeFlag("start-date", startDate)
@@ -92,6 +94,7 @@ func newActivityListEventsCmd() *cobra.Command {
 
 	cmd.Flags().StringVar(&channelID, "channel-id", "", "channelId")
 	cmd.Flags().StringVar(&messageID, "message-id", "", "messageId")
+	cmd.Flags().StringVar(&cursor, "cursor", "", "cursor")
 	cmd.Flags().Int64Var(&after, "after", 0, "after")
 	cmd.Flags().StringVar(&startDate, "start-date", "", "startDate (RFC 3339 or a duration ago, e.g. 24h)")
 	cmd.Flags().StringVar(&endDate, "end-date", "", "endDate (RFC 3339 or a duration ago, e.g. 24h)")
@@ -113,6 +116,7 @@ func newActivityListEventsCmd() *cobra.Command {
 
 func newActivityListMessagesCmd() *cobra.Command {
 	var channelID string
+	var cursor string
 	var after int64
 	var startDate string
 	var endDate string
@@ -145,6 +149,7 @@ func newActivityListMessagesCmd() *cobra.Command {
 
 			params := &helo.ActivityListMessagesParams{}
 			params.ChannelID = channelID
+			params.Cursor = cursor
 			params.After = after
 			if startDate != "" {
 				t, err := parseTimeFlag("start-date", startDate)
@@ -180,6 +185,7 @@ func newActivityListMessagesCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&channelID, "channel-id", "", "channelId")
+	cmd.Flags().StringVar(&cursor, "cursor", "", "cursor")
 	cmd.Flags().Int64Var(&after, "after", 0, "after")
 	cmd.Flags().StringVar(&startDate, "start-date", "", "startDate (RFC 3339 or a duration ago, e.g. 24h)")
 	cmd.Flags().StringVar(&endDate, "end-date", "", "endDate (RFC 3339 or a duration ago, e.g. 24h)")

@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/spf13/cobra"
@@ -171,7 +172,7 @@ func newTemplatesPreviewCmd() *cobra.Command {
 			}
 			if open {
 				if err := openInBrowser(page); err != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "Open %s in a browser to see the preview.\n", page)
+					fmt.Fprintf(cmd.ErrOrStderr(), "Couldn't open a browser (%v), so open this file in one to see the preview:\n\n  %s\n\nIf you're a coding agent whose sandbox stops it opening a browser, give this path to the person you're working with.\n\n", err, absolutePath(page))
 				}
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview.\n")
@@ -314,13 +315,28 @@ var openInBrowser = func(path string) error {
 	if err != nil {
 		return err
 	}
+	var opener *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		return exec.Command("open", absolute).Start()
+		opener = exec.Command("open", absolute)
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", absolute).Start()
+		opener = exec.Command("rundll32", "url.dll,FileProtocolHandler", absolute)
 	default:
-		return exec.Command("xdg-open", absolute).Start()
+		opener = exec.Command("xdg-open", absolute)
+	}
+	if err := opener.Start(); err != nil {
+		return err
+	}
+
+	// Openers hand the page over and exit, and fail when a sandbox (like a coding agent's) stops them reaching the
+	// browser. Some xdg-open fallbacks stay running with the browser, so one still running is taken as opened.
+	exited := make(chan error, 1)
+	go func() { exited <- opener.Wait() }()
+	select {
+	case err := <-exited:
+		return err
+	case <-time.After(3 * time.Second):
+		return nil
 	}
 }
 
@@ -534,4 +550,11 @@ When the draft is ready, and only if you've been asked to save it, run:
 
 If it says the template has changed in Helo since this draft, don't retry: say so, so the changes can be redone on a fresh pull.
 `, name, templateID, subjectFile, bodyFile, strings.ToUpper(strings.TrimPrefix(filepath.Ext(bodyFile), ".")), textFile, testDataFile)
+}
+
+func absolutePath(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
 }

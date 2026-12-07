@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- `helo templates preview` now notices when the browser couldn't be opened, as happens inside a coding agent's sandbox,
+  and prints the preview page's path to open instead. It used to say nothing, so the agent thought the preview was open.
+
 ## 0.7.1
 
 - `helo templates pull` now writes `test-data.json` the way the template uses its variables: `{{ order.total }}`

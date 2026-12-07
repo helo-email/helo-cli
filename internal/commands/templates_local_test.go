@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -256,6 +257,27 @@ func TestPreviewCanBeToldNotToOpenThePage(t *testing.T) {
 	if len(*opened) != 0 {
 		t.Errorf("opened %v despite --open=false", *opened)
 	}
+}
+
+func TestPreviewGivesThePathWhenTheBrowserCantBeOpened(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	openInBrowser = func(path string) error { return errors.New("exit status 1") }
+
+	var output strings.Builder
+	cmd := newTemplatesPreviewCmd()
+	cmd.SetArgs([]string{testTemplateID, "--open"})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(&output)
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	page, err := filepath.Abs(filepath.Join(testDraftDir, previewPageFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, output.String(), "Couldn't open a browser (exit status 1)")
+	assertContains(t, output.String(), "\n  "+page+"\n")
 }
 
 // The page keeps showing the last render that worked; the error goes to whoever ran preview.

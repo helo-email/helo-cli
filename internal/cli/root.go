@@ -109,6 +109,7 @@ func NewRootCmd() *cobra.Command {
 		commands.NewTemplatesCmd(),
 		commands.NewWebhooksCmd(),
 	)
+	commands.Extend(cmd)
 
 	return cmd
 }

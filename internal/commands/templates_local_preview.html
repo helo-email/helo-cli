@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Helo template preview</title>
+    <style>
+      html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: 0; }
+    </style>
+  </head>
+
+  <body>
+    <!-- Sandboxed like the preview in Helo's template editor: nothing in the email runs -->
+    <iframe id="email" title="Email" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+
+    <script>
+      // `helo templates preview` writes each render into render.js beside this page, as
+      // heloPreview({ subject, html, text }). A page opened from disk can load scripts from its folder but not fetch
+      // files, so it reloads that one.
+
+      // Opens links in a new tab and drops the browser's margins, as Helo's template editor does
+      const frame = '<base target="_blank"><style>html,body{margin:0;padding:0;}</style>'
+
+      // Setting srcdoc loads a new document, which starts at the top, so this puts the reader back where they were
+      window.heloPreview = ({ html }) => {
+        const email = document.getElementById("email")
+        const srcdoc = frame + html
+        if (email.srcdoc === srcdoc) return
+
+        const scrolled = email.contentDocument?.scrollingElement?.scrollTop
+        email.onload = () => (email.contentDocument.scrollingElement.scrollTop = scrolled)
+        email.srcdoc = srcdoc
+      }
+
+      setInterval(() => {
+        const script = document.createElement("script")
+        script.src = `render.js?${Date.now()}`
+        script.onload = script.onerror = () => script.remove()
+        document.head.append(script)
+      }, 1000)
+    </script>
+  </body>
+</html>

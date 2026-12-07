@@ -1,0 +1,305 @@
+package commands
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+)
+
+const testTemplateID = "tmpl_1"
+
+var testDraftDir = filepath.Join(".helo", "templates", testTemplateID)
+
+// fakeAPI serves one template at version 7 and records the bodies it's sent.
+type fakeAPI struct {
+	renders, updates []map[string]any
+	conflict         bool // whether an update is refused, as if the template had changed
+}
+
+func (api *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var body map[string]any
+	if data, _ := io.ReadAll(r.Body); len(data) > 0 {
+		_ = json.Unmarshal(data, &body)
+	}
+	problem := func(status int, code string) {
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "code": code, "detail": "Nope."})
+	}
+
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/templates/"+testTemplateID:
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": testTemplateID, "name": "Welcome", "version": 7,
+			"subject": "Hi {{ first_name }}", "html": "<p>Welcome to {{ company }}</p>", "text": "Welcome",
+		})
+	case r.Method == http.MethodPost && r.URL.Path == "/templates/render":
+		api.renders = append(api.renders, body)
+		if strings.Contains(body["html"].(string), "{% if %}") {
+			problem(http.StatusUnprocessableEntity, "validation_failed")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"subject": "Hi Ada", "html": "<p>Welcome to Acme</p>", "text": "Welcome"})
+	case r.Method == http.MethodPatch && r.URL.Path == "/templates/"+testTemplateID:
+		api.updates = append(api.updates, body)
+		if api.conflict {
+			problem(http.StatusConflict, "version_conflict")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": testTemplateID, "name": "Welcome", "version": 8})
+	default:
+		problem(http.StatusNotFound, "not_found")
+	}
+}
+
+// setUp serves the fake API, runs the test in an empty folder, and records
+// the pages it would have opened instead of opening them.
+func setUp(t *testing.T) (*fakeAPI, *[]string) {
+	t.Helper()
+	api := &fakeAPI{}
+	server := httptest.NewServer(api)
+	t.Cleanup(server.Close)
+	t.Setenv("HELO_BASE_URL", server.URL)
+	t.Setenv("HELO_API_KEY", "key")
+	t.Setenv("HELO_CREDENTIALS_FILE", filepath.Join(t.TempDir(), "none"))
+
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(dir) })
+
+	var opened []string
+	open := openInBrowser
+	openInBrowser = func(path string) error {
+		opened = append(opened, path)
+		return nil
+	}
+	t.Cleanup(func() { openInBrowser = open })
+
+	return api, &opened
+}
+
+func run(t *testing.T, cmd *cobra.Command, args ...string) error {
+	t.Helper()
+	cmd.SetArgs(args)
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	return cmd.Execute()
+}
+
+func mustRun(t *testing.T, cmd *cobra.Command, args ...string) {
+	t.Helper()
+	if err := run(t, cmd, args...); err != nil {
+		t.Fatalf("%s %v: %v", cmd.Name(), args, err)
+	}
+}
+
+func readDraftFile(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(testDraftDir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func writeDraftFile(t *testing.T, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(testDraftDir, name), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertContains(t *testing.T, got, want string) {
+	t.Helper()
+	if !strings.Contains(got, want) {
+		t.Errorf("expected %q to contain %q", got, want)
+	}
+}
+
+func TestPullWritesADraft(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+
+	for name, want := range map[string]string{
+		subjectFile:  "Hi {{ first_name }}\n",
+		htmlBodyFile: "<p>Welcome to {{ company }}</p>",
+		textFile:     "Welcome",
+		versionFile:  "7\n",
+	} {
+		if got := readDraftFile(t, name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+
+	var testData map[string]string
+	if err := json.Unmarshal([]byte(readDraftFile(t, testDataFile)), &testData); err != nil {
+		t.Fatal(err)
+	}
+	if testData["first_name"] != "first_name" || testData["company"] != "company" || len(testData) != 2 {
+		t.Errorf("test data = %v, want each variable named after itself", testData)
+	}
+
+	readme := readDraftFile(t, draftReadmeFile)
+	assertContains(t, readme, "body.html: the body (HTML)")
+	assertContains(t, readme, "helo templates push "+testTemplateID)
+
+	if gitignore, _ := os.ReadFile(filepath.Join(localDir, ".gitignore")); string(gitignore) != "*\n" {
+		t.Errorf(".helo/.gitignore = %q, want it to ignore everything", gitignore)
+	}
+}
+
+func TestPullRefusesToReplaceADraft(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	writeDraftFile(t, htmlBodyFile, "<p>Edited</p>")
+
+	err := run(t, newTemplatesPullCmd(), testTemplateID)
+	if err == nil {
+		t.Fatal("expected a second pull to be refused")
+	}
+	assertContains(t, err.Error(), "already a draft")
+	if got := readDraftFile(t, htmlBodyFile); got != "<p>Edited</p>" {
+		t.Errorf("the edited body was replaced with %q", got)
+	}
+}
+
+func TestPreviewAndPushNeedADraft(t *testing.T) {
+	setUp(t)
+	for _, cmd := range []*cobra.Command{newTemplatesPreviewCmd(), newTemplatesPushCmd()} {
+		err := run(t, cmd, testTemplateID)
+		if err == nil {
+			t.Fatalf("expected %s to need a draft", cmd.Name())
+		}
+		assertContains(t, err.Error(), "helo templates pull "+testTemplateID)
+	}
+}
+
+// The page beside render.js shows whatever heloPreview(...) it's given: that call is the contract between them.
+func TestPreviewWritesTheRenderForThePage(t *testing.T) {
+	api, opened := setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	writeDraftFile(t, testDataFile, `{"first_name": "Ada", "company": "Acme"}`)
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID)
+
+	sent := api.renders[0]
+	if sent["subject"] != "Hi {{ first_name }}" || sent["html"] != "<p>Welcome to {{ company }}</p>" || sent["text"] != "Welcome" {
+		t.Errorf("rendered %v, want the draft's files", sent)
+	}
+	if data, _ := sent["data"].(map[string]any); data["first_name"] != "Ada" {
+		t.Errorf("rendered with data %v, want the test data", sent["data"])
+	}
+
+	script := readDraftFile(t, renderFile)
+	if !strings.HasPrefix(script, "heloPreview(") || !strings.HasSuffix(script, ")\n") {
+		t.Fatalf("render.js = %q, want a heloPreview(...) call", script)
+	}
+	var rendered map[string]string
+	if err := json.Unmarshal([]byte(strings.TrimSuffix(strings.TrimPrefix(script, "heloPreview("), ")\n")), &rendered); err != nil {
+		t.Fatal(err)
+	}
+	if rendered["subject"] != "Hi Ada" || rendered["html"] != "<p>Welcome to Acme</p>" || rendered["text"] != "Welcome" {
+		t.Errorf("render.js holds %v", rendered)
+	}
+
+	if page := readDraftFile(t, previewPageFile); !strings.Contains(page, "render.js?") {
+		t.Error("the preview page doesn't load render.js")
+	}
+	if len(*opened) != 1 || !strings.HasSuffix((*opened)[0], previewPageFile) {
+		t.Errorf("opened %v, want the preview page once", *opened)
+	}
+}
+
+func TestPreviewOpensThePageOnlyTheFirstTime(t *testing.T) {
+	_, opened := setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID)
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID)
+	if len(*opened) != 1 {
+		t.Errorf("opened the page %d times, want once", len(*opened))
+	}
+
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID, "--open")
+	if len(*opened) != 2 {
+		t.Error("--open didn't open the page")
+	}
+}
+
+func TestPreviewCanBeToldNotToOpenThePage(t *testing.T) {
+	_, opened := setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID, "--open=false")
+	if len(*opened) != 0 {
+		t.Errorf("opened %v despite --open=false", *opened)
+	}
+}
+
+// The page keeps showing the last render that worked; the error goes to whoever ran preview.
+func TestAFailedPreviewKeepsTheLastRender(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID)
+	before := readDraftFile(t, renderFile)
+
+	writeDraftFile(t, htmlBodyFile, "<p>{% if %}</p>")
+	if err := run(t, newTemplatesPreviewCmd(), testTemplateID); err == nil {
+		t.Fatal("expected the failed render to be reported")
+	}
+	if after := readDraftFile(t, renderFile); after != before {
+		t.Errorf("render.js changed to %q", after)
+	}
+}
+
+func TestPushSavesFromThePulledVersion(t *testing.T) {
+	api, _ := setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	writeDraftFile(t, htmlBodyFile, "<p>Edited</p>")
+	mustRun(t, newTemplatesPushCmd(), testTemplateID)
+
+	sent := api.updates[0]
+	if sent["version"] != float64(7) || sent["html"] != "<p>Edited</p>" || sent["subject"] != "Hi {{ first_name }}" {
+		t.Errorf("pushed %v, want the draft from version 7", sent)
+	}
+	if got := readDraftFile(t, versionFile); got != "8\n" {
+		t.Errorf(".version = %q, want the saved version, 8", got)
+	}
+}
+
+func TestPushWithoutPlainTextClearsIt(t *testing.T) {
+	api, _ := setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	if err := os.Remove(filepath.Join(testDraftDir, textFile)); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, newTemplatesPushCmd(), testTemplateID)
+
+	if text, sent := api.updates[0]["text"]; !sent || text != nil {
+		t.Errorf("pushed text %v, want null", text)
+	}
+}
+
+func TestPushIsRefusedWhenTheTemplateChangedInHelo(t *testing.T) {
+	api, _ := setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	api.conflict = true
+
+	err := run(t, newTemplatesPushCmd(), testTemplateID)
+	if err == nil {
+		t.Fatal("expected the push to be refused")
+	}
+	assertContains(t, err.Error(), "changed in Helo since this draft was pulled")
+	if got := readDraftFile(t, versionFile); got != "7\n" {
+		t.Errorf(".version = %q, want it left at 7", got)
+	}
+}

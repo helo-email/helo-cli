@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- Added `helo templates pull`, `preview` and `push`, for editing a template as local files, yourself or
+  with a coding agent. `pull` copies a template into `.helo/templates/<template-id>/`; `preview` renders
+  your edits into a page in the browser, without saving anything; `push` saves them, and is refused if
+  the template has changed in Helo since the pull.
+- Path parameters are now URL-encoded. An ID containing characters such as `/`, `?` or `#` is sent as
+  that ID, where it used to change the request's path and query.
+
 ## 0.5.0
 
 - Added `validation` parameter to batch sending requests, allowing control over the processing behaviour of partial failures.

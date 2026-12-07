@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Added `helo login`, which asks for an API key and saves it in the credentials file. When there's no API key,
+  commands now suggest running it.
+
 ## 0.6.1
 
 - `helo templates pull` now fills `test-data.json` with placeholders like `"[First name]"`, so the preview

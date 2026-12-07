@@ -119,6 +119,10 @@ var tokenEnvVars = []string{"HELO_API_KEY", "HELO_TOKEN"}
 // Environment variables the base URL is read from, in order, after --base-url.
 var baseURLEnvVars = []string{"HELO_BASE_URL", "HELO_API_URL"}
 
+// credentialsHint starts the advice in the error for a missing API key. An extension that adds an easier way to give
+// one puts it here, ending in ", or ".
+var credentialsHint string
+
 // newClient builds an SDK client from the current flags + environment.
 func newClient() (*helo.Helo, error) {
 	f := Flags()
@@ -131,7 +135,7 @@ func newClient() (*helo.Helo, error) {
 		token = "dry-run" // never sent, and redacted from the printed request
 	}
 	if token == "" {
-		return nil, &output.CredentialsError{Message: "no API key: pass --token, set $" + strings.Join(tokenEnvVars, " or $") +
+		return nil, &output.CredentialsError{Message: "no API key: " + credentialsHint + "pass --token, set $" + strings.Join(tokenEnvVars, " or $") +
 			", or put " + tokenEnvVars[0] + "=<key> in " + credentialsPath()}
 	}
 

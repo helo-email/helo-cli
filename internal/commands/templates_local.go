@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/spf13/cobra"
@@ -171,7 +172,7 @@ func newTemplatesPreviewCmd() *cobra.Command {
 			}
 			if open {
 				if err := openInBrowser(page); err != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "Open %s in a browser to see the preview.\n", page)
+					fmt.Fprintf(cmd.ErrOrStderr(), "Couldn't open a browser (%v), so open this file in one to see the preview:\n\n  %s\n\nIf you're a coding agent whose sandbox stops it opening a browser, give this path to the person you're working with.\n\n", err, absolutePath(page))
 				}
 			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview.\n")
@@ -314,29 +315,191 @@ var openInBrowser = func(path string) error {
 	if err != nil {
 		return err
 	}
+	var opener *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		return exec.Command("open", absolute).Start()
+		opener = exec.Command("open", absolute)
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", absolute).Start()
+		opener = exec.Command("rundll32", "url.dll,FileProtocolHandler", absolute)
 	default:
-		return exec.Command("xdg-open", absolute).Start()
+		opener = exec.Command("xdg-open", absolute)
+	}
+	if err := opener.Start(); err != nil {
+		return err
+	}
+
+	// Openers hand the page over and exit, and fail when a sandbox (like a coding agent's) stops them reaching the
+	// browser. Some xdg-open fallbacks stay running with the browser, so one still running is taken as opened.
+	exited := make(chan error, 1)
+	go func() { exited <- opener.Wait() }()
+	select {
+	case err := <-exited:
+		return err
+	case <-time.After(3 * time.Second):
+		return nil
 	}
 }
 
-var liquidVariable = regexp.MustCompile(`{{-?\s*([A-Za-z_][A-Za-z0-9_]*)`)
+var (
+	liquidTag     = regexp.MustCompile(`(?s){{-?(.*?)-?}}|{%-?(.*?)-?%}`)
+	liquidString  = regexp.MustCompile(`"[^"]*"|'[^']*'`)
+	liquidPath    = regexp.MustCompile(`[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*|\[\d+\])*`)
+	liquidFor     = regexp.MustCompile(`^for\s+([A-Za-z_][\w-]*)\s+in\s+(\S+)`)
+	liquidAssign  = regexp.MustCompile(`^(?:assign|capture)\s+([A-Za-z_][\w-]*)`)
+	liquidFilter  = regexp.MustCompile(`^\s*[\w-]+:?`)
+	liquidKeyword = map[string]bool{"and": true, "or": true, "contains": true, "true": true, "false": true, "nil": true, "null": true, "empty": true, "blank": true, "forloop": true}
+)
 
-// testData gives each top-level Liquid variable its own name as a value, so
-// the preview shows where each one goes until it's given realistic values.
+// testData gives every variable the template's Liquid uses a placeholder, nested the way the template reaches it:
+// {{ order.total }} makes {"order": {"total": "[Total]"}}, and {% for item in order.items %} makes order.items a
+// list of two items holding the fields used on item.
 func testData(sources ...string) string {
-	values := map[string]string{}
+	root := &testValue{}
+	assigned := map[string]bool{}
 	for _, source := range sources {
-		for _, match := range liquidVariable.FindAllStringSubmatch(source, -1) {
-			values[match[1]] = placeholder(match[1])
+		var loops []map[string]*testValue
+		for _, tag := range liquidTag.FindAllStringSubmatch(source, -1) {
+			output, statement := tag[1], strings.TrimSpace(tag[2])
+			switch {
+			case tag[0][1] == '{':
+				root.addPaths(liquidOutputPaths(output), loops, assigned)
+			case liquidFor.MatchString(statement):
+				match := liquidFor.FindStringSubmatch(statement)
+				if liquidPath.FindString(match[2]) != match[2] {
+					continue // a range, like (1..3)
+				}
+				collection := root.resolve(match[2], loops, assigned)
+				if collection == nil {
+					continue
+				}
+				item := collection.item()
+				item.name = match[1]
+				loops = append(loops, map[string]*testValue{match[1]: item})
+			case strings.HasPrefix(statement, "endfor"):
+				if len(loops) > 0 {
+					loops = loops[:len(loops)-1]
+				}
+			case liquidAssign.MatchString(statement):
+				assigned[liquidAssign.FindStringSubmatch(statement)[1]] = true
+				if _, expression, ok := strings.Cut(statement, "="); ok {
+					root.addPaths(liquidOutputPaths(expression), loops, assigned)
+				}
+			default:
+				name, condition, _ := strings.Cut(statement, " ")
+				if name == "if" || name == "elsif" || name == "unless" || name == "case" || name == "when" {
+					root.addPaths(liquidPaths(condition), loops, assigned)
+				}
+			}
 		}
 	}
-	data, _ := json.MarshalIndent(values, "", "  ")
+	if root.fields == nil {
+		return "{}\n"
+	}
+	data, _ := json.MarshalIndent(root.data("", ""), "", "  ")
 	return string(data) + "\n"
+}
+
+// liquidOutputPaths finds the variables in an output's value and in its filters' arguments, but not the filters' names.
+func liquidOutputPaths(output string) []string {
+	parts := strings.Split(liquidString.ReplaceAllString(output, " "), "|")
+	paths := liquidPaths(parts[0])
+	for _, filter := range parts[1:] {
+		paths = append(paths, liquidPaths(liquidFilter.ReplaceAllString(filter, ""))...)
+	}
+	return paths
+}
+
+// liquidPaths finds variable paths like order.items[0].name, leaving out keywords and either side of a colon, as in
+// Helo's own {{{ helo:unsubscribe }}}.
+func liquidPaths(expression string) []string {
+	expression = liquidString.ReplaceAllString(expression, " ")
+	var paths []string
+	for _, at := range liquidPath.FindAllStringIndex(expression, -1) {
+		path := expression[at[0]:at[1]]
+		if liquidKeyword[path] || (at[1] < len(expression) && expression[at[1]] == ':') || (at[0] > 0 && expression[at[0]-1] == ':') {
+			continue
+		}
+		paths = append(paths, path)
+	}
+	return paths
+}
+
+// testValue is one value in the test data: an object of fields, a list of items alike, or else a placeholder.
+type testValue struct {
+	name   string
+	fields map[string]*testValue
+	list   *testValue
+}
+
+func (v *testValue) field(name string) *testValue {
+	if v.fields == nil {
+		v.fields, v.list = map[string]*testValue{}, nil
+	}
+	if v.fields[name] == nil {
+		v.fields[name] = &testValue{name: name}
+	}
+	return v.fields[name]
+}
+
+func (v *testValue) item() *testValue {
+	if v.list == nil && v.fields == nil {
+		v.list = &testValue{name: v.name}
+	}
+	if v.list == nil {
+		return &testValue{} // already an object, so this use as a list is left out
+	}
+	return v.list
+}
+
+func (v *testValue) addPaths(paths []string, loops []map[string]*testValue, assigned map[string]bool) {
+	for _, path := range paths {
+		v.resolve(path, loops, assigned)
+	}
+}
+
+// resolve finds or adds the value a path reaches, starting from a loop's item when the path starts with its variable.
+// Steps that aren't fields or items (the size in items.size) end it there.
+func (v *testValue) resolve(path string, loops []map[string]*testValue, assigned map[string]bool) *testValue {
+	steps := strings.FieldsFunc(strings.ReplaceAll(path, "[", ".["), func(r rune) bool { return r == '.' })
+	if len(steps) == 0 || assigned[steps[0]] || liquidKeyword[steps[0]] {
+		return nil
+	}
+	var current *testValue
+	for i := len(loops) - 1; i >= 0 && current == nil; i-- {
+		current = loops[i][steps[0]]
+	}
+	if current == nil {
+		current = v.field(steps[0])
+	}
+	for _, step := range steps[1:] {
+		switch {
+		case strings.HasPrefix(step, "[") || step == "first" || step == "last":
+			current = current.item()
+		case step == "size":
+			return current
+		default:
+			current = current.field(step)
+		}
+	}
+	return current
+}
+
+// data turns the value into JSON-ready data. The two items of a list are numbered, so they can be told apart.
+func (v *testValue) data(name, number string) any {
+	switch {
+	case v.fields != nil:
+		object := map[string]any{}
+		for field, value := range v.fields {
+			object[field] = value.data(field, number)
+		}
+		return object
+	case v.list != nil:
+		return []any{v.list.data(name, "1"), v.list.data(name, "2")}
+	case number != "":
+		return strings.TrimSuffix(placeholder(v.name), "]") + " " + number + "]"
+	default:
+		return placeholder(v.name)
+	}
 }
 
 // placeholder turns a variable's name into the text that stands in for it, first_name into "[First name]".
@@ -387,4 +550,11 @@ When the draft is ready, and only if you've been asked to save it, run:
 
 If it says the template has changed in Helo since this draft, don't retry: say so, so the changes can be redone on a fresh pull.
 `, name, templateID, subjectFile, bodyFile, strings.ToUpper(strings.TrimPrefix(filepath.Ext(bodyFile), ".")), textFile, testDataFile)
+}
+
+func absolutePath(path string) string {
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return path
 }

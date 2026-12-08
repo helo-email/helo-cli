@@ -34,7 +34,7 @@ func newActivityListEventsCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "list-events",
-		Short: "List activity events",
+		Short: "List events",
 		Long:  "Retrieves activity events for messages, including delivery status, opens, clicks, bounces, unsubscribes and complaints.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if mailType != "" {

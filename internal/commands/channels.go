@@ -75,6 +75,7 @@ func newChannelsCreateCmd() *cobra.Command {
 	var name string
 	var deliveryType string
 	var tracking string
+	var unsubscribeMode string
 	var requestData string
 
 	cmd := &cobra.Command{
@@ -87,6 +88,13 @@ func newChannelsCreateCmd() *cobra.Command {
 				case "live", "sandbox":
 				default:
 					return usageErrorf("invalid value %q for --delivery-type: must be one of live|sandbox", deliveryType)
+				}
+			}
+			if unsubscribeMode != "" {
+				switch unsubscribeMode {
+				case "helo", "delegated", "external":
+				default:
+					return usageErrorf("invalid value %q for --unsubscribe-mode: must be one of helo|delegated|external", unsubscribeMode)
 				}
 			}
 
@@ -114,6 +122,9 @@ func newChannelsCreateCmd() *cobra.Command {
 				}
 				params.Tracking = &v
 			}
+			if cmd.Flags().Changed("unsubscribe-mode") {
+				params.UnsubscribeMode = helo.UnsubscribeMode(unsubscribeMode)
+			}
 
 			client, err := newClient()
 			if err != nil {
@@ -133,6 +144,10 @@ func newChannelsCreateCmd() *cobra.Command {
 		return []string{"live", "sandbox"}, cobra.ShellCompDirectiveNoFileComp
 	})
 	cmd.Flags().StringVar(&tracking, "tracking", "", "tracking (JSON: {\"links\": boolean, \"opens\": boolean}; @file or @- reads it from a file or stdin)")
+	cmd.Flags().StringVar(&unsubscribeMode, "unsubscribe-mode", "", "Defaults to 'helo' (one of: helo|delegated|external)")
+	_ = cmd.RegisterFlagCompletionFunc("unsubscribe-mode", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		return []string{"helo", "delegated", "external"}, cobra.ShellCompDirectiveNoFileComp
+	})
 	cmd.Flags().StringVar(&requestData, "data", "", "The whole request body as JSON (inline, @file, or @- for stdin); other flags override its fields")
 
 	return cmd
@@ -167,6 +182,7 @@ func newChannelsUpdateCmd() *cobra.Command {
 	var name string
 	var deliveryType string
 	var tracking string
+	var unsubscribeMode string
 	var requestData string
 
 	cmd := &cobra.Command{
@@ -180,6 +196,13 @@ func newChannelsUpdateCmd() *cobra.Command {
 				case "live", "sandbox":
 				default:
 					return usageErrorf("invalid value %q for --delivery-type: must be one of live|sandbox", deliveryType)
+				}
+			}
+			if unsubscribeMode != "" {
+				switch unsubscribeMode {
+				case "helo", "delegated", "external":
+				default:
+					return usageErrorf("invalid value %q for --unsubscribe-mode: must be one of helo|delegated|external", unsubscribeMode)
 				}
 			}
 			id := args[0]
@@ -201,6 +224,9 @@ func newChannelsUpdateCmd() *cobra.Command {
 				}
 				params.Tracking = &v
 			}
+			if cmd.Flags().Changed("unsubscribe-mode") {
+				params.UnsubscribeMode = helo.UnsubscribeMode(unsubscribeMode)
+			}
 
 			client, err := newClient()
 			if err != nil {
@@ -220,6 +246,10 @@ func newChannelsUpdateCmd() *cobra.Command {
 		return []string{"live", "sandbox"}, cobra.ShellCompDirectiveNoFileComp
 	})
 	cmd.Flags().StringVar(&tracking, "tracking", "", "tracking (JSON: {\"links\": boolean, \"opens\": boolean}; @file or @- reads it from a file or stdin)")
+	cmd.Flags().StringVar(&unsubscribeMode, "unsubscribe-mode", "", "Omit to keep the current value (one of: helo|delegated|external)")
+	_ = cmd.RegisterFlagCompletionFunc("unsubscribe-mode", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		return []string{"helo", "delegated", "external"}, cobra.ShellCompDirectiveNoFileComp
+	})
 	cmd.Flags().StringVar(&requestData, "data", "", "The whole request body as JSON (inline, @file, or @- for stdin); other flags override its fields")
 
 	return cmd

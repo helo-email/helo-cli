@@ -129,7 +129,7 @@ func newWebhooksCreateCmd() *cobra.Command {
 		return []string{"message-accepted", "message-processed", "email-delivered", "email-bounced", "email-opened", "link-clicked", "recipient-complained", "recipient-unsubscribed", "recipient-resubscribed", "domain-key-verified", "domain-key-verification-failed", "return-path-domain-verified", "return-path-domain-verification-failed"}, cobra.ShellCompDirectiveNoFileComp
 	})
 	cmd.Flags().StringVar(&channelID, "channel-id", "", "Optional channel scope. If set, only events for this channel trigger the webhook")
-	cmd.Flags().StringVar(&additionalHeaders, "additional-headers", "", "Custom headers to include in each webhook request. Each header name is prefixed with X-Customer- (JSON: [{\"name\": string, \"value\": string}]; @file or @- reads it from a file or stdin)")
+	cmd.Flags().StringVar(&additionalHeaders, "additional-headers", "", "Custom headers to include in each webhook request. Up to 10, with unique names (JSON: [{\"name\": string, \"value\": string}]; @file or @- reads it from a file or stdin)")
 	cmd.Flags().BoolVar(&enabled, "enabled", false, "Whether the webhook is active or not. Defaults to true")
 	cmd.Flags().StringVar(&requestData, "data", "", "The whole request body as JSON (inline, @file, or @- for stdin); other flags override its fields")
 

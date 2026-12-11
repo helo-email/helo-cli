@@ -124,14 +124,14 @@ func newSendingSendTransactionalCmd() *cobra.Command {
 				params.Tags = tags
 			}
 			if cmd.Flags().Changed("headers") {
-				var v map[string]any
+				var v map[string]string
 				if err := decodeJSONFlag("headers", headers, &v); err != nil {
 					return err
 				}
 				params.Headers = v
 			}
 			if cmd.Flags().Changed("metadata") {
-				var v map[string]any
+				var v map[string]string
 				if err := decodeJSONFlag("metadata", metadata, &v); err != nil {
 					return err
 				}
@@ -163,7 +163,7 @@ func newSendingSendTransactionalCmd() *cobra.Command {
 	cmd.Flags().StringVar(&subject, "subject", "", "subject")
 	cmd.Flags().StringVar(&html, "html", "", "html")
 	cmd.Flags().StringVar(&text, "text", "", "text")
-	cmd.Flags().StringVar(&template, "template", "", "Either reference a stored template by 'id', or supply 'subject' and at least one of 'html' or 'text' inline (JSON: {\"id\": string, \"subject\": string, \"html\": string, \"text\": string, \"inlineStyles\": boolean, \"data\": object}; @file or @- reads it from a file or stdin)")
+	cmd.Flags().StringVar(&template, "template", "", "Either reference a stored template by 'id', or supply 'subject' and at least one of 'html' or 'text' inline (JSON: {\"id\": string, \"subject\": string, \"html\": string, \"text\": string, \"inlineStyles\": boolean, \"data\": object, \"mode\": \"liquid\"|\"simple\"|\"none\"}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&tracking, "tracking", "", "tracking (JSON: {\"opens\": boolean, \"links\": boolean}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&attachments, "attachments", "", "attachments (JSON: [{\"content\": base64 string, \"contentId\": string, \"contentType\": string, \"fileName\": string, \"disposition\": \"attachment\"|\"inline\"}]; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringSliceVar(&tags, "tags", nil, "tags (comma-separated)")
@@ -314,14 +314,14 @@ func newSendingSendBroadcastCmd() *cobra.Command {
 				params.Tags = tags
 			}
 			if cmd.Flags().Changed("headers") {
-				var v map[string]any
+				var v map[string]string
 				if err := decodeJSONFlag("headers", headers, &v); err != nil {
 					return err
 				}
 				params.Headers = v
 			}
 			if cmd.Flags().Changed("metadata") {
-				var v map[string]any
+				var v map[string]string
 				if err := decodeJSONFlag("metadata", metadata, &v); err != nil {
 					return err
 				}
@@ -357,7 +357,7 @@ func newSendingSendBroadcastCmd() *cobra.Command {
 
 	cmd.Flags().StringVar(&from, "from", "", "from (required; JSON: {\"email\": string, \"name\": string}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&replyTo, "reply-to", "", "Reply-to addresses (JSON: [{\"email\": string, \"name\": string}]; @file or @- reads it from a file or stdin)")
-	cmd.Flags().StringVar(&template, "template", "", "Email template applied to every message in the broadcast. Either reference a stored template by 'id', or supply 'subject' and at least one of 'html' or 'text' inline (required; JSON: {\"id\": string, \"subject\": string, \"html\": string, \"text\": string, \"inlineStyles\": boolean, \"data\": object}; @file or @- reads it from a file or stdin)")
+	cmd.Flags().StringVar(&template, "template", "", "Email template applied to every message in the broadcast. Either reference a stored template by 'id', or supply 'subject' and at least one of 'html' or 'text' inline (required; JSON: {\"id\": string, \"subject\": string, \"html\": string, \"text\": string, \"inlineStyles\": boolean, \"data\": object, \"mode\": \"liquid\"|\"simple\"|\"none\"}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&tracking, "tracking", "", "Override channel-level open and link tracking settings (JSON: {\"opens\": boolean, \"links\": boolean}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&attachments, "attachments", "", "File attachments included with every message in the broadcast. Executable and potentially harmful file types are blocked (JSON: [{\"content\": base64 string, \"contentId\": string, \"contentType\": string, \"fileName\": string, \"disposition\": \"attachment\"|\"inline\"}]; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringSliceVar(&tags, "tags", nil, "Up to 5 tags for filtering and analytics. Allowed characters are letters, numbers, hyphens, and underscores. Max 100 characters per tag (comma-separated)")
@@ -476,14 +476,14 @@ func newSendingSendBroadcastMessageCmd() *cobra.Command {
 				params.Tags = tags
 			}
 			if cmd.Flags().Changed("headers") {
-				var v map[string]any
+				var v map[string]string
 				if err := decodeJSONFlag("headers", headers, &v); err != nil {
 					return err
 				}
 				params.Headers = v
 			}
 			if cmd.Flags().Changed("metadata") {
-				var v map[string]any
+				var v map[string]string
 				if err := decodeJSONFlag("metadata", metadata, &v); err != nil {
 					return err
 				}
@@ -515,7 +515,7 @@ func newSendingSendBroadcastMessageCmd() *cobra.Command {
 	cmd.Flags().StringVar(&subject, "subject", "", "subject")
 	cmd.Flags().StringVar(&html, "html", "", "html")
 	cmd.Flags().StringVar(&text, "text", "", "text")
-	cmd.Flags().StringVar(&template, "template", "", "Either reference a stored template by 'id', or supply 'subject' and at least one of 'html' or 'text' inline (JSON: {\"id\": string, \"subject\": string, \"html\": string, \"text\": string, \"inlineStyles\": boolean, \"data\": object}; @file or @- reads it from a file or stdin)")
+	cmd.Flags().StringVar(&template, "template", "", "Either reference a stored template by 'id', or supply 'subject' and at least one of 'html' or 'text' inline (JSON: {\"id\": string, \"subject\": string, \"html\": string, \"text\": string, \"inlineStyles\": boolean, \"data\": object, \"mode\": \"liquid\"|\"simple\"|\"none\"}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&tracking, "tracking", "", "tracking (JSON: {\"opens\": boolean, \"links\": boolean}; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringVar(&attachments, "attachments", "", "attachments (JSON: [{\"content\": base64 string, \"contentId\": string, \"contentType\": string, \"fileName\": string, \"disposition\": \"attachment\"|\"inline\"}]; @file or @- reads it from a file or stdin)")
 	cmd.Flags().StringSliceVar(&tags, "tags", nil, "tags (comma-separated)")

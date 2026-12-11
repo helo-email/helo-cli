@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- `--template` now accepts `"mode"`: `"liquid"` (the default) renders full Liquid, `"simple"` only
+  replaces `{{ key }}` with values from `data`, and `"none"` sends the content as written.
+- `--headers` and `--metadata` now only accept string values, and reject anything else before sending
+  instead of failing with a 400 from the API.
+
 ## 1.1.1
 
 - `helo templates preview` notices when the browser couldn't be opened, as happens inside a coding agent's sandbox, and

@@ -3,7 +3,7 @@ module github.com/helo-email/helo-cli
 go 1.22
 
 require (
-	github.com/helo-email/helo-sdk-go/v2 v2.1.0
+	github.com/helo-email/helo-sdk-go/v2 v2.2.0
 	github.com/spf13/cobra v1.10.1
 	golang.org/x/term v0.13.0
 )

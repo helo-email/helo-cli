@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Changed `helo templates preview` without `--open` to print the preview file's path and say that
+  an open preview updates itself.
+- Changed `helo templates pull` to keep drafts in `helo-templates/<template-id>/` rather than
+  `.helo/templates/<template-id>/`, so they're visible in your project. Move existing drafts there
+  to keep editing them.
+
 ## 1.2.0
 
 - `--template` now accepts `"mode"`: `"liquid"` (the default) renders full Liquid, `"simple"` only

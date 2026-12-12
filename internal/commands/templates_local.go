@@ -24,7 +24,7 @@ import (
 // A template draft is a folder holding a copy of a template's content, which a
 // person or a coding agent edits, previews and then pushes back to Helo. It's
 // kept in the current folder, where an agent working there may edit it, at
-// .helo/templates/<template-id>/:
+// helo-templates/<template-id>/:
 //
 //	subject.txt  body.mjml (or body.html)  text.txt  test-data.json  README.md
 //	.version             the version of the template it's based on
@@ -38,8 +38,7 @@ import (
 // within a second.
 
 const (
-	localDir        = ".helo"
-	templatesDir    = "templates"
+	localDir        = "helo-templates"
 	versionFile     = ".version"
 	previewDir      = ".preview"
 	previewPageFile = ".preview/index.html"
@@ -70,7 +69,7 @@ func newTemplatesPullCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "pull <template-id>",
 		Short: "Copy a template into a local draft to edit",
-		Long: "Copies a template's subject, body and plain text into .helo/templates/<template-id>/ in the current folder, " +
+		Long: "Copies a template's subject, body and plain text into helo-templates/<template-id>/ in the current folder, " +
 			"with test data for its variables and the preview page. Edit the files (yourself or with a coding agent), see them " +
 			"with `helo templates preview`, and save them with `helo templates push`.",
 		Args: cobra.ExactArgs(1),
@@ -175,7 +174,11 @@ func newTemplatesPreviewCmd() *cobra.Command {
 					fmt.Fprintf(cmd.ErrOrStderr(), "Couldn't open a browser (%v), so open this file in one to see the preview:\n\n  %s\n\nIf you're a coding agent whose sandbox stops it opening a browser, give this path to the person you're working with.\n\n", err, absolutePath(page))
 				}
 			}
-			fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview.\n")
+			if open {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview.\n")
+			} else {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview. If it's open in a browser, it has updated itself. If not, open this file, or run this again with --open:\n\n  %s\n", absolutePath(page))
+			}
 			return nil
 		},
 	}
@@ -263,7 +266,7 @@ func draftPath(templateID string) (string, error) {
 	if templateID == "" || templateID == "." || templateID == ".." || strings.ContainsAny(templateID, `/\`) {
 		return "", usageErrorf("%q isn't a template id", templateID)
 	}
-	return filepath.Join(localDir, templatesDir, templateID), nil
+	return filepath.Join(localDir, templateID), nil
 }
 
 // readDraft finds the template's draft, and the version of the template it's based on.
@@ -538,7 +541,7 @@ the preview. A list gets two items, so the preview shows how it repeats.
 
 The hidden files are the helo CLI's: leave them alone.
 
-After every change, run this from the folder that holds .helo/:
+After every change, run this from the folder that holds helo-templates/:
 
     helo templates preview %[2]s
 

@@ -16,7 +16,7 @@ import (
 
 const testTemplateID = "tmpl_1"
 
-var testDraftDir = filepath.Join(".helo", "templates", testTemplateID)
+var testDraftDir = filepath.Join("helo-templates", testTemplateID)
 
 // fakeAPI serves one template at version 7 and records the bodies it's sent.
 type fakeAPI struct {
@@ -157,7 +157,7 @@ func TestPullWritesADraft(t *testing.T) {
 	assertContains(t, readme, "helo templates push "+testTemplateID)
 
 	if gitignore, _ := os.ReadFile(filepath.Join(localDir, ".gitignore")); string(gitignore) != "*\n" {
-		t.Errorf(".helo/.gitignore = %q, want it to ignore everything", gitignore)
+		t.Errorf("helo-templates/.gitignore = %q, want it to ignore everything", gitignore)
 	}
 }
 

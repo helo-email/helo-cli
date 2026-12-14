@@ -284,6 +284,14 @@ func TestPreviewPageIsTitledWithTheTemplateName(t *testing.T) {
 	assertContains(t, readDraftFile(t, previewPageFile), "<title>Tom &amp; Jerry&#39;s &lt;news&gt; – Helo template preview</title>")
 }
 
+func TestPreviewPageSaysHowToSave(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID)
+	assertContains(t, readDraftFile(t, previewPageFile), "Save to Helo with <code>helo templates push</code>")
+}
+
 func TestPreviewCanBeToldNotToOpenThePage(t *testing.T) {
 	_, opened := setUp(t)
 	mustRun(t, newTemplatesPullCmd(), testTemplateID)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3
+
+- The preview page says it's a local preview, and that `helo templates push` saves it to Helo.
+
 ## 1.3.2
 
 - The preview page's browser tab is titled with the template's name, so you can tell previews apart. Drafts pulled with an earlier helo keep the plain title until pulled again.

@@ -1,10 +1,12 @@
 package commands
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"os/exec"
@@ -28,6 +30,7 @@ import (
 //
 //	subject.txt  body.mjml (or body.html)  text.txt  test-data.json  README.md
 //	.version             the version of the template it's based on
+//	.name                the template's name, for the preview page's title
 //	.preview/index.html  the preview page (templates_local_preview.html)
 //	.preview/render.js   the latest render
 //
@@ -40,6 +43,7 @@ import (
 const (
 	localDir        = "helo-templates"
 	versionFile     = ".version"
+	nameFile        = ".name"
 	previewDir      = ".preview"
 	previewPageFile = ".preview/index.html"
 	renderFile      = ".preview/render.js"
@@ -112,6 +116,7 @@ func newTemplatesPullCmd() *cobra.Command {
 				bodyFile:        body,
 				testDataFile:    testData(template.Subject, body, template.Text),
 				draftReadmeFile: draftReadme(template.Name, template.ID, bodyFile),
+				nameFile:        template.Name + "\n",
 			}
 			if template.Text != "" {
 				files[textFile] = template.Text
@@ -315,7 +320,12 @@ func writePreviewPage(dir string) error {
 	if err := os.MkdirAll(filepath.Join(dir, previewDir), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, previewPageFile), previewPage, 0o644)
+	page := previewPage
+	if name, err := os.ReadFile(filepath.Join(dir, nameFile)); err == nil {
+		title := "<title>" + html.EscapeString(strings.TrimSpace(string(name))) + " – Helo template preview</title>"
+		page = bytes.Replace(page, []byte("<title>Helo template preview</title>"), []byte(title), 1)
+	}
+	return os.WriteFile(filepath.Join(dir, previewPageFile), page, 0o644)
 }
 
 // openInBrowser is a variable so tests can open nothing.

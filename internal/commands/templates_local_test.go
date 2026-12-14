@@ -138,6 +138,7 @@ func TestPullWritesADraft(t *testing.T) {
 		htmlBodyFile: "<p>Welcome to {{ company }}</p>",
 		textFile:     "Welcome",
 		versionFile:  "7\n",
+		nameFile:     "Welcome\n",
 	} {
 		if got := readDraftFile(t, name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
@@ -272,6 +273,15 @@ func TestPreviewSaysWhetherItOpenedThePage(t *testing.T) {
 	if strings.Contains(again, "Opened the preview") {
 		t.Errorf("the second preview says it opened the page: %q", again)
 	}
+}
+
+func TestPreviewPageIsTitledWithTheTemplateName(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	writeDraftFile(t, nameFile, "Tom & Jerry's <news>\n")
+
+	mustRun(t, newTemplatesPreviewCmd(), testTemplateID)
+	assertContains(t, readDraftFile(t, previewPageFile), "<title>Tom &amp; Jerry&#39;s &lt;news&gt; – Helo template preview</title>")
 }
 
 func TestPreviewCanBeToldNotToOpenThePage(t *testing.T) {

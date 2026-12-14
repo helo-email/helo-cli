@@ -70,6 +70,7 @@ func newTemplatesPullCmd() *cobra.Command {
 		Use:   "pull <template-id>",
 		Short: "Copy a template into a local draft to edit",
 		Long: "Copies a template's subject, body and plain text into helo-templates/<template-id>/ in the current folder, " +
+			"replacing any earlier draft of it there, " +
 			"with test data for its variables and the preview page. Edit the files (yourself or with a coding agent), see them " +
 			"with `helo templates preview`, and save them with `helo templates push`.",
 		Args: cobra.ExactArgs(1),
@@ -78,10 +79,6 @@ func newTemplatesPullCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, err := os.Stat(dir); err == nil {
-				return usageErrorf("there's already a draft of %s in %s: delete that folder to start again", args[0], dir)
-			}
-
 			client, err := newClient()
 			if err != nil {
 				return err
@@ -96,6 +93,13 @@ func newTemplatesPullCmd() *cobra.Command {
 				bodyFile, body = mjmlBodyFile, template.Mjml
 			}
 
+			replaced := false
+			if _, err := os.Stat(dir); err == nil {
+				replaced = true
+				if err := os.RemoveAll(dir); err != nil {
+					return err
+				}
+			}
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
@@ -124,6 +128,9 @@ func newTemplatesPullCmd() *cobra.Command {
 				return err
 			}
 
+			if replaced {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Replaced the earlier draft in %s/ with a fresh copy.\n", dir)
+			}
 			fmt.Fprintf(cmd.ErrOrStderr(), "Pulled %q into %s/\nRun this to open the preview:\n\n  helo templates preview %s\n\n", template.Name, dir, template.ID)
 			return nil
 		},
@@ -169,16 +176,15 @@ func newTemplatesPreviewCmd() *cobra.Command {
 			if err := writePreviewData(dir, rendered); err != nil {
 				return err
 			}
-			if open {
-				if err := openInBrowser(page); err != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "Couldn't open a browser (%v), so open this file in one to see the preview:\n\n  %s\n\nIf you're a coding agent whose sandbox stops it opening a browser, give this path to the person you're working with.\n\n", err, absolutePath(page))
-				}
+			if !open {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview. An open preview refreshes itself; if it was closed, run this with --open or open:\n\n  %s\n", absolutePath(page))
+				return nil
 			}
-			if open {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview.\n")
-			} else {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Updated the preview. If it's open in a browser, it has updated itself. If not, open this file, or run this again with --open:\n\n  %s\n", absolutePath(page))
+			if err := openInBrowser(page); err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Couldn't open a browser (%v). To see the preview, open this file in one:\n\n  %s\n", err, absolutePath(page))
+				return nil
 			}
+			fmt.Fprintf(cmd.ErrOrStderr(), "Opened the preview in a browser. It refreshes itself each time you run this:\n\n  %s\n", absolutePath(page))
 			return nil
 		},
 	}
@@ -217,7 +223,7 @@ func newTemplatesPushCmd() *cobra.Command {
 				var apiErr *helo.APIError
 				if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict {
 					return fmt.Errorf("the template has been changed in Helo since this draft was pulled, so it wasn't saved. "+
-						"Delete %s, pull it again and redo the changes there: %w", dir, err)
+						"Pull it again (which replaces %s) and redo the changes there: %w", dir, err)
 				}
 				return err
 			}

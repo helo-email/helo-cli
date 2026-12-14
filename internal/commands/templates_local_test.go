@@ -174,18 +174,19 @@ func TestPlaceholders(t *testing.T) {
 	}
 }
 
-func TestPullRefusesToReplaceADraft(t *testing.T) {
+func TestPullReplacesADraft(t *testing.T) {
 	setUp(t)
 	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	original := readDraftFile(t, htmlBodyFile)
 	writeDraftFile(t, htmlBodyFile, "<p>Edited</p>")
+	writeDraftFile(t, renderFile, "heloPreview({})")
 
-	err := run(t, newTemplatesPullCmd(), testTemplateID)
-	if err == nil {
-		t.Fatal("expected a second pull to be refused")
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+	if got := readDraftFile(t, htmlBodyFile); got != original {
+		t.Errorf("body = %q, want the template's own %q", got, original)
 	}
-	assertContains(t, err.Error(), "already a draft")
-	if got := readDraftFile(t, htmlBodyFile); got != "<p>Edited</p>" {
-		t.Errorf("the edited body was replaced with %q", got)
+	if _, err := os.Stat(filepath.Join(testDraftDir, renderFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old render is still there, so the next preview wouldn't open the page")
 	}
 }
 
@@ -247,6 +248,29 @@ func TestPreviewOpensThePageOnlyTheFirstTime(t *testing.T) {
 	mustRun(t, newTemplatesPreviewCmd(), testTemplateID, "--open")
 	if len(*opened) != 2 {
 		t.Error("--open didn't open the page")
+	}
+}
+
+func TestPreviewSaysWhetherItOpenedThePage(t *testing.T) {
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+
+	preview := func() string {
+		var output strings.Builder
+		cmd := newTemplatesPreviewCmd()
+		cmd.SetArgs([]string{testTemplateID})
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(&output)
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return output.String()
+	}
+	assertContains(t, preview(), "Opened the preview in a browser")
+	again := preview()
+	assertContains(t, again, "refreshes itself")
+	if strings.Contains(again, "Opened the preview") {
+		t.Errorf("the second preview says it opened the page: %q", again)
 	}
 }
 

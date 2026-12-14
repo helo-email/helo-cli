@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- `helo login` shows a `*` for each character of the API key, so you can see your paste worked.
+- `helo templates preview` says plainly whether it opened the page in a browser, so the preview no longer ends up open twice.
+- `helo templates pull` replaces an earlier draft of the template instead of refusing, so starting over is one command and the next `helo templates preview` opens the page again.
+
 ## 1.3.0
 
 - Changed `helo templates preview` without `--open` to print the preview file's path and say that

@@ -353,6 +353,27 @@ func TestPushSavesFromThePulledVersion(t *testing.T) {
 	}
 }
 
+func TestPushLinksToTheTemplateInHelo(t *testing.T) {
+	push := func() string {
+		var output strings.Builder
+		cmd := newTemplatesPushCmd()
+		cmd.SetArgs([]string{testTemplateID})
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(&output)
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return output.String()
+	}
+	setUp(t)
+	mustRun(t, newTemplatesPullCmd(), testTemplateID)
+
+	assertContains(t, push(), "Saved to Helo: https://app.helohq.com/templates/"+testTemplateID)
+
+	t.Setenv("HELO_WEB_URL", "http://localhost:3001/")
+	assertContains(t, push(), "Saved to Helo: http://localhost:3001/templates/"+testTemplateID)
+}
+
 func TestPushWithoutPlainTextClearsIt(t *testing.T) {
 	api, _ := setUp(t)
 	mustRun(t, newTemplatesPullCmd(), testTemplateID)

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -236,10 +237,18 @@ func newTemplatesPushCmd() *cobra.Command {
 			if err := writeVersion(dir, template.Version); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.ErrOrStderr(), "Saved to Helo.\n")
+			fmt.Fprintf(cmd.ErrOrStderr(), "Saved to Helo: %s/templates/%s\n", webURL(), url.PathEscape(args[0]))
 			return nil
 		},
 	}
+}
+
+// webURL is where Helo's web app is, which the API's address doesn't say.
+func webURL() string {
+	if override := strings.TrimRight(setting("HELO_WEB_URL"), "/"); override != "" {
+		return override
+	}
+	return "https://app.helohq.com"
 }
 
 // renderParams reads the draft's files as a render request; push sends the same fields.
@@ -566,6 +575,8 @@ It renders the draft and shows it in the preview page, which opens the first tim
 When the draft is ready, and only if you've been asked to save it, run:
 
     helo templates push %[2]s
+
+It prints the template's link in Helo: pass that on, as Helo is where it's tested and sent from.
 
 If it says the template has changed in Helo since this draft, don't retry: say so, so the changes can be redone on a fresh pull.
 `, name, templateID, subjectFile, bodyFile, strings.ToUpper(strings.TrimPrefix(filepath.Ext(bodyFile), ".")), textFile, testDataFile)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+
+- `helo templates push` prints the template's link in Helo once it's saved. Set `HELO_WEB_URL`, in the environment or the credentials file, to link to Helo somewhere other than https://app.helohq.com.
+
 ## 1.3.3
 
 - The preview page says it's a local preview, and that `helo templates push` saves it to Helo.
